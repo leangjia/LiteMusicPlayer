@@ -1,0 +1,17 @@
+{
+  "name": "我的酷黑皮肤",
+  "type": "user",
+  "author": "用户创作",
+  "window_bg": "#0A0A0A",
+  "frame_bg": "#1A1A1A",
+  "text_fg": "#E0E0E0",
+  "lyrics_bg": "#000000",
+  "lyrics_fg": "#00D4FF",
+  "listbox_bg": "#151515",
+  "listbox_fg": "#CCCCCC",
+  "button_bg": "#2D2D2D",
+  "button_fg": "#FFFFFF",
+  "progress_bg": "#252525",
+  "progress_fg": "#0099FF",
+  "border_color": "#333333"
+}
