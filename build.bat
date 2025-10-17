@@ -1,7 +1,7 @@
 @echo off
 echo 正在构建 悦音轻听 LiteMusic Player...
 
-pip install pyinstaller
+pip install pyinstaller -i https://mirrors.aliyun.com/pypi/simple
 pyinstaller --onefile --noconsole --name LiteMusicPlayer ^
             --add-data "*.py;." ^
             --exclude-module PyQt5 ^
