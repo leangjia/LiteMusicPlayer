@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import filedialog, messagebox
 import os
 import json
 from player_core import PlayerCore
@@ -86,15 +86,21 @@ class LiteMusicPlayer:
         )
         self.time_label.pack(anchor='w')
 
-        # 进度条
+        # 进度条 - 使用 tk.Scale 而不是 ttk.Scale
         self.progress_var = tk.DoubleVar()
-        self.progress_bar = ttk.Scale(
+        self.progress_bar = tk.Scale(
             progress_frame,
             from_=0,
             to=100,
             orient='horizontal',
             variable=self.progress_var,
-            command=self.on_progress_drag
+            command=self.on_progress_drag,
+            showvalue=False,
+            length=280,
+            bg=self.current_skin['progress_bg'],
+            fg=self.current_skin['progress_fg'],
+            highlightbackground=self.current_skin['frame_bg'],
+            sliderrelief='flat'
         )
         self.progress_bar.pack(fill='x', pady=2)
 
@@ -160,16 +166,33 @@ class LiteMusicPlayer:
                  fg=self.current_skin['text_fg']).pack(side='left')
 
         self.volume_var = tk.IntVar(value=80)
-        self.volume_scale = ttk.Scale(
+
+        # 使用 tk.Scale 而不是 ttk.Scale
+        self.volume_scale = tk.Scale(
             volume_frame,
             from_=0,
             to=100,
             orient='horizontal',
             variable=self.volume_var,
             command=self.on_volume_change,
-            width=60
+            length=80,
+            showvalue=False,
+            bg=self.current_skin['frame_bg'],
+            fg=self.current_skin['text_fg'],
+            highlightbackground=self.current_skin['frame_bg']
         )
         self.volume_scale.pack(side='left')
+
+        # 音量值显示
+        self.volume_label = tk.Label(
+            volume_frame,
+            text="80",
+            bg=self.current_skin['frame_bg'],
+            fg=self.current_skin['text_fg'],
+            font=('Arial', 8),
+            width=3
+        )
+        self.volume_label.pack(side='left', padx=2)
 
     def setup_playlist(self):
         """设置播放列表"""
@@ -239,16 +262,54 @@ class LiteMusicPlayer:
         skin_menu = tk.Menu(menubar, tearoff=0)
         menubar.add_cascade(label="皮肤", menu=skin_menu)
 
-        for skin_id, skin_name in self.skin_manager.get_skin_list():
-            skin_menu.add_command(
+        # 内置皮肤
+        builtin_skins, user_skins = self.skin_manager.get_skin_list()
+
+        builtin_menu = tk.Menu(skin_menu, tearoff=0)
+        skin_menu.add_cascade(label="内置皮肤", menu=builtin_menu)
+        for skin_id, skin_name in builtin_skins:
+            builtin_menu.add_command(
                 label=skin_name,
                 command=lambda sid=skin_id: self.change_skin(sid)
             )
+
+        # 用户皮肤
+        if user_skins:
+            user_menu = tk.Menu(skin_menu, tearoff=0)
+            skin_menu.add_cascade(label="我的皮肤", menu=user_menu)
+            for skin_id, skin_name in user_skins:
+                user_menu.add_command(
+                    label=skin_name,
+                    command=lambda sid=skin_id: self.change_skin(sid)
+                )
+
+        # 皮肤工具
+        skin_menu.add_separator()
+        skin_menu.add_command(label="皮肤编辑器", command=self.open_skin_editor)
+        skin_menu.add_command(label="打开皮肤目录", command=self.open_skins_dir)
 
         # 帮助菜单
         help_menu = tk.Menu(menubar, tearoff=0)
         menubar.add_cascade(label="帮助", menu=help_menu)
         help_menu.add_command(label="关于", command=self.show_about)
+
+    def open_skin_editor(self):
+        """打开皮肤编辑器"""
+        self.skin_manager.create_skin_editor(self.root)
+
+    def open_skins_dir(self):
+        """打开皮肤目录"""
+        import subprocess
+        import platform
+
+        skins_dir = os.path.abspath(self.skin_manager.skins_dir)
+
+        if platform.system() == "Windows":
+            subprocess.Popen(f'explorer "{skins_dir}"')
+        elif platform.system() == "Darwin":  # macOS
+            subprocess.Popen(['open', skins_dir])
+        else:  # Linux
+            subprocess.Popen(['xdg-open', skins_dir])
 
     def change_skin(self, skin_name):
         """切换皮肤"""
@@ -266,6 +327,7 @@ class LiteMusicPlayer:
             (self.next_btn, 'button_bg', 'button_fg'),
             (self.stop_btn, 'button_bg', 'button_fg'),
             (self.playlist_box, 'listbox_bg', 'listbox_fg'),
+            (self.volume_label, 'frame_bg', 'text_fg'),
         ]
 
         for widget, bg_key, fg_key in widgets:
@@ -274,6 +336,18 @@ class LiteMusicPlayer:
                     bg=self.current_skin[bg_key],
                     fg=self.current_skin[fg_key]
                 )
+
+        # 刷新进度条和音量条
+        self.progress_bar.config(
+            bg=self.current_skin['progress_bg'],
+            fg=self.current_skin['progress_fg'],
+            highlightbackground=self.current_skin['frame_bg']
+        )
+        self.volume_scale.config(
+            bg=self.current_skin['frame_bg'],
+            fg=self.current_skin['text_fg'],
+            highlightbackground=self.current_skin['frame_bg']
+        )
 
     # 播放控制方法
     def add_files(self):
@@ -382,10 +456,11 @@ class LiteMusicPlayer:
         """音量改变事件"""
         volume = int(float(value))
         self.player.set_volume(volume)
+        self.volume_label.config(text=str(volume))
 
     def on_progress_drag(self, value):
         """进度条拖动事件"""
-        # 简化实现，实际需要更复杂的逻辑
+        # 简化实现
         pass
 
     def start_ui_update(self):
@@ -429,6 +504,11 @@ class LiteMusicPlayer:
                     # 加载皮肤设置
                     if 'skin' in config:
                         self.change_skin(config['skin'])
+                    # 加载音量设置
+                    if 'volume' in config:
+                        self.volume_var.set(config['volume'])
+                        self.player.set_volume(config['volume'])
+                        self.volume_label.config(text=str(config['volume']))
         except:
             pass
 
