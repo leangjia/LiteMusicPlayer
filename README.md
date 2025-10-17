@@ -34,6 +34,6 @@ LiteMusicPlayer/
 ## 安装运行
 
 ```bash
-pip install pygame  -i https://mirrors.aliyun.com/pypi/simple
+pip install requests pygame mutagen>=1.45.0  -i https://mirrors.aliyun.com/pypi/simple
 python main.py
 
