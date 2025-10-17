@@ -1,6 +1,7 @@
 # 悦音轻听 (LiteMusic Player)
 
 一款致敬经典的极简本地音乐播放器，体积小于5MB。
+<img src="https://github.com/leangjia/LiteMusicPlayer/blob/master/LiteMusicPlayer.png">
 
 ## 特点
 
