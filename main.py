@@ -113,8 +113,93 @@ class LiteMusicPlayer:
 
     def setup_lyrics_window(self):
         """设置歌词秀窗口"""
-        # 歌词窗口已经在上面的create_lyrics_window中设置好了
-        pass
+        # 绑定歌词窗口的鼠标滚轮事件
+        self.lyrics_window.bind('<MouseWheel>', self.on_lyrics_scroll)
+        self.lyrics_window.bind('<Button-4>', lambda e: self.on_lyrics_scroll('up'))  # Linux 向上
+        self.lyrics_window.bind('<Button-5>', lambda e: self.on_lyrics_scroll('down'))  # Linux 向下
+
+        # 歌词标签也绑定事件
+        self.lyrics_label.bind('<MouseWheel>', self.on_lyrics_scroll)
+        self.lyrics_label.bind('<Button-4>', lambda e: self.on_lyrics_scroll('up'))
+        self.lyrics_label.bind('<Button-5>', lambda e: self.on_lyrics_scroll('down'))
+
+    def on_lyrics_scroll(self, event):
+        """歌词滚动事件"""
+        if isinstance(event, str):
+            direction = event
+        else:
+            # Windows 和 Mac 的滚轮事件
+            direction = 'up' if event.delta > 0 else 'down'
+
+        self.lyrics_manager.scroll_lyrics(direction)
+
+        # 立即更新显示
+        if self.player.is_playing:
+            current_time = self.player.get_position()
+            current_lyric = self.lyrics_manager.get_current_lyric(current_time)
+            self.lyrics_label.config(text=current_lyric)
+
+    def create_windows(self):
+        """创建所有分体窗口"""
+        # 主播放窗口
+        self.main_window = self.window_manager.create_main_window("悦音轻听 - 主窗口", "280x120")
+        self.setup_main_window()
+
+        # 歌词秀窗口
+        self.lyrics_window, self.lyrics_label = self.window_manager.create_lyrics_window()
+        self.setup_lyrics_window()
+
+        # 播放列表窗口
+        self.playlist_window, self.playlist_box, self.add_btn, self.remove_btn, self.clear_btn = \
+            self.window_manager.create_playlist_window()
+        self.setup_playlist_window()
+
+        # 自动排列窗口
+        self.window_manager.arrange_windows()
+
+        # 设置关闭事件
+        self.setup_close_events()
+
+    def setup_menu(self):
+        """设置菜单"""
+        menubar = tk.Menu(self.main_window)
+        self.main_window.config(menu=menubar)
+
+        # 文件菜单
+        file_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="文件", menu=file_menu)
+        file_menu.add_command(label="添加文件", command=self.add_files)
+        file_menu.add_command(label="添加文件夹", command=self.add_folder)
+        file_menu.add_separator()
+        file_menu.add_command(label="退出", command=self.quit_app)
+
+        # 视图菜单
+        view_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="视图", menu=view_menu)
+        view_menu.add_command(label="显示歌词秀", command=self.show_lyrics_window)
+        view_menu.add_command(label="显示播放列表", command=self.show_playlist_window)
+        view_menu.add_separator()
+        view_menu.add_command(label="排列窗口", command=self.arrange_windows)
+        view_menu.add_separator()
+        view_menu.add_command(label="总在最前", command=self.toggle_always_on_top)
+
+        # 歌词菜单
+        lyrics_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="歌词", menu=lyrics_menu)
+        lyrics_menu.add_command(label="搜索歌词", command=self.search_lyrics_online)
+        lyrics_menu.add_command(label="关联歌词", command=self.associate_lyrics_file)
+        lyrics_menu.add_separator()
+        lyrics_menu.add_command(label="歌词向上滚动", command=lambda: self.on_lyrics_scroll('up'))
+        lyrics_menu.add_command(label="歌词向下滚动", command=lambda: self.on_lyrics_scroll('down'))
+
+        # 帮助菜单
+        help_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="帮助", menu=help_menu)
+        help_menu.add_command(label="关于", command=self.show_about)
+
+    def arrange_windows(self):
+        """排列窗口"""
+        self.window_manager.arrange_windows()
 
     def setup_playlist_window(self):
         """设置播放列表窗口"""
@@ -122,6 +207,14 @@ class LiteMusicPlayer:
         self.playlist_box.bind('<Double-Button-1>', self.on_playlist_select)
         self.add_btn.config(command=self.add_files)
         self.remove_btn.config(command=self.remove_file)
+        self.clear_btn.config(command=self.clear_playlist)
+
+    def clear_playlist(self):
+        """清空播放列表"""
+        if messagebox.askyesno("确认", "确定要清空播放列表吗？"):
+            self.playlist_box.delete(0, tk.END)
+            self.playlist.clear()
+            self.current_index = -1
 
     def setup_close_events(self):
         """设置窗口关闭事件"""
