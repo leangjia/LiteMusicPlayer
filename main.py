@@ -4,7 +4,7 @@ import os
 import json
 from player_core import PlayerCore
 from lyrics_manager import LyricsManager
-from window_manager_fixed import WindowManager  # 使用新的窗口管理器
+from window_manager_fixed import WindowManager
 
 
 class LiteMusicPlayer:
@@ -21,6 +21,7 @@ class LiteMusicPlayer:
         self.playlist = []
         self.current_index = -1
         self.current_file_info = {}
+        self.current_time = 0
 
         # 加载配置
         self.load_config()
@@ -379,8 +380,170 @@ class LiteMusicPlayer:
                 # 更新播放列表显示
                 self.update_playlist_colors()
 
-    # 其他方法保持不变（toggle_play_pause, stop_playback, play_previous, play_next等）
-    # ... 保持原有的播放控制方法
+    def toggle_play_pause(self):
+        """切换播放/暂停"""
+        if self.player.is_playing:
+            self.player.pause()
+            self.play_btn.config(text="▶")
+        else:
+            if self.player.current_file:
+                self.player.unpause()
+                self.play_btn.config(text="❚❚")
+            else:
+                self.play_current_file()
+
+    def stop_playback(self):
+        """停止播放"""
+        self.player.stop()
+        self.play_btn.config(text="▶")
+        self.current_time = 0
+        self.update_time_display()
+
+    def play_previous(self):
+        """播放上一首"""
+        if self.playlist:
+            self.current_index = (self.current_index - 1) % len(self.playlist)
+            self.playlist_box.selection_clear(0, tk.END)
+            self.playlist_box.select_set(self.current_index)
+            self.playlist_box.see(self.current_index)
+            self.stop_playback()
+            self.play_current_file()
+
+    def play_next(self):
+        """播放下一首"""
+        if self.playlist:
+            self.current_index = (self.current_index + 1) % len(self.playlist)
+            self.playlist_box.selection_clear(0, tk.END)
+            self.playlist_box.select_set(self.current_index)
+            self.playlist_box.see(self.current_index)
+            self.stop_playback()
+            self.play_current_file()
+
+    def on_volume_change(self, value):
+        """音量改变事件"""
+        volume = int(float(value))
+        self.player.set_volume(volume)
+        self.volume_label.config(text=str(volume))
+
+    def on_progress_drag(self, value):
+        """进度条拖动事件"""
+        if self.player.current_file:
+            # 立即跳转到指定位置
+            self.player.set_position(float(value))
+
+    def on_lyrics_scroll(self, event):
+        """歌词滚动事件"""
+        if isinstance(event, str):
+            direction = event
+        else:
+            # Windows 和 Mac 的滚轮事件
+            direction = 'up' if event.delta > 0 else 'down'
+
+        self.lyrics_manager.scroll_lyrics(direction)
+
+        # 立即更新显示
+        if self.player.is_playing:
+            current_time = self.player.get_position()
+            current_lyric = self.lyrics_manager.get_current_lyric(current_time)
+            self.lyrics_label.config(text=current_lyric)
+
+    def get_song_info(self, file_path):
+        """获取歌曲信息"""
+        try:
+            from mutagen import File
+            audio = File(file_path)
+            if audio is not None:
+                title = audio.get('title', [os.path.basename(file_path)])[0]
+                artist = audio.get('artist', ['未知艺术家'])[0]
+                return {'title': title, 'artist': artist}
+        except:
+            pass
+        return {'title': os.path.basename(file_path), 'artist': '未知艺术家'}
+
+    def start_ui_update(self):
+        """开始UI更新循环"""
+        self.update_ui()
+
+    def update_ui(self):
+        """更新UI状态"""
+        if self.player.is_playing:
+            # 获取当前播放位置
+            current_time = self.player.get_position()
+            duration = self.player.get_duration()
+
+            # 更新进度条
+            if duration > 0:
+                progress = (current_time / duration) * 100
+                self.progress_var.set(progress)
+
+            # 更新时间显示
+            current_str = self.format_time(current_time)
+            total_str = self.format_time(duration)
+            self.time_label.config(text=f"{current_str} / {total_str}")
+
+            # 更新歌词显示
+            current_lyric = self.lyrics_manager.get_current_lyric(current_time)
+            if current_lyric:
+                self.lyrics_label.config(text=current_lyric)
+            else:
+                self.lyrics_label.config(text="未找到歌词\n\n")
+
+        # 继续更新
+        self.main_window.after(500, self.update_ui)
+
+    def update_time_display(self):
+        """更新时间显示"""
+        current_str = self.format_time(self.current_time)
+        total_str = self.format_time(self.current_time + 180)
+        self.time_label.config(text=f"{current_str} / {total_str}")
+
+    def format_time(self, seconds):
+        """格式化时间显示"""
+        minutes = int(seconds // 60)
+        seconds = int(seconds % 60)
+        return f"{minutes:02d}:{seconds:02d}"
+
+    def load_config(self):
+        """加载配置"""
+        try:
+            if os.path.exists('config.json'):
+                with open('config.json', 'r', encoding='utf-8') as f:
+                    config = json.load(f)
+                    if 'volume' in config:
+                        self.volume_var.set(config['volume'])
+                        self.player.set_volume(config['volume'])
+                        self.volume_label.config(text=str(config['volume']))
+        except:
+            pass
+
+    def save_config(self):
+        """保存配置"""
+        config = {
+            'volume': self.player.get_volume()
+        }
+        try:
+            with open('config.json', 'w', encoding='utf-8') as f:
+                json.dump(config, f, ensure_ascii=False, indent=2)
+        except:
+            pass
+
+    def show_about(self):
+        """显示关于对话框"""
+        about_text = """悦音轻听 v2.0
+LiteMusic Player
+
+分体式音乐播放器
+支持歌词显示、播放列表管理
+
+特点:
+• 分体窗口，自由布局
+• 支持多种音频格式
+• 自动搜索歌词文件
+• 进度条拖动控制
+• 斑马纹播放列表
+• 完全免费开源"""
+
+        messagebox.showinfo("关于 悦音轻听", about_text)
 
     def setup_close_events(self):
         """设置窗口关闭事件"""
@@ -393,6 +556,10 @@ class LiteMusicPlayer:
         self.save_config()
         self.player.stop()
         self.window_manager.close_all_windows()
+
+    def run(self):
+        """运行应用程序"""
+        self.main_window.mainloop()
 
 
 if __name__ == "__main__":
