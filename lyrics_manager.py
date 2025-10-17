@@ -9,7 +9,10 @@ from mutagen.id3 import ID3, USLT
 class LyricsManager:
     def __init__(self):
         self.current_lyrics = {}
-        self.current_index = -1
+        self.lyrics_timeline = []  # 按时间排序的歌词列表
+        self.current_lyric_index = -1
+        self.scroll_position = 0  # 滚动位置
+        self.all_lyrics_text = []  # 所有歌词文本（用于滚动显示）
 
     def get_embedded_lyrics(self, music_file):
         """读取音乐文件内嵌的歌词"""
@@ -80,6 +83,14 @@ class LyricsManager:
 
         return lyrics
 
+    def prepare_lyrics_display(self):
+        """准备歌词显示数据"""
+        # 按时间排序
+        self.lyrics_timeline = sorted([(time, text) for time, text in self.current_lyrics.items()])
+        self.all_lyrics_text = [text for _, text in self.lyrics_timeline]
+        self.current_lyric_index = -1
+        self.scroll_position = 0
+
     def search_online_lyrics(self, title, artist):
         """在线搜索歌词（示例实现）"""
         try:
@@ -109,6 +120,7 @@ class LyricsManager:
             print("找到内嵌歌词")
             self.current_lyrics = self.parse_lrc_content(embedded_lyrics)
             if self.current_lyrics:
+                self.prepare_lyrics_display()
                 return True
 
         # 2. 尝试读取本地LRC文件
@@ -120,6 +132,7 @@ class LyricsManager:
                 print(f"找到本地歌词文件: {lrc_file}")
                 self.current_lyrics = self.parse_lrc_content(content)
                 if self.current_lyrics:
+                    self.prepare_lyrics_display()
                     return True
             except UnicodeDecodeError:
                 try:
@@ -127,6 +140,7 @@ class LyricsManager:
                         content = f.read()
                     self.current_lyrics = self.parse_lrc_content(content)
                     if self.current_lyrics:
+                        self.prepare_lyrics_display()
                         return True
                 except:
                     pass
@@ -139,6 +153,7 @@ class LyricsManager:
             if online_lyrics:
                 self.current_lyrics = self.parse_lrc_content(online_lyrics)
                 if self.current_lyrics:
+                    self.prepare_lyrics_display()
                     return True
 
         print("未找到歌词")
@@ -146,13 +161,52 @@ class LyricsManager:
 
     def get_current_lyric(self, current_time):
         """根据当前时间获取对应歌词"""
-        if not self.current_lyrics:
+        if not self.lyrics_timeline:
             return ""
 
-        # 找到小于等于当前时间的最大时间戳对应的歌词
-        valid_times = [t for t in self.current_lyrics.keys() if t <= current_time]
-        if valid_times:
-            latest_time = max(valid_times)
-            return self.current_lyrics[latest_time]
+        # 找到当前应该显示的歌词索引
+        new_index = -1
+        for i, (time, text) in enumerate(self.lyrics_timeline):
+            if current_time >= time:
+                new_index = i
+            else:
+                break
 
-        return ""
+        # 如果歌词索引发生变化，更新滚动位置
+        if new_index != self.current_lyric_index and new_index != -1:
+            self.current_lyric_index = new_index
+            # 设置滚动位置，让当前歌词在底部显示
+            self.scroll_position = max(0, new_index - 1)
+
+        return self.get_scrolled_lyrics()
+
+    def get_scrolled_lyrics(self):
+        """获取滚动显示的歌词"""
+        if not self.all_lyrics_text:
+            return "未找到歌词"
+
+        # 显示从滚动位置开始的3行歌词
+        start_pos = self.scroll_position
+        end_pos = min(start_pos + 3, len(self.all_lyrics_text))
+
+        display_lines = []
+        for i in range(start_pos, end_pos):
+            if i < len(self.all_lyrics_text):
+                # 当前行高亮显示
+                if i == self.current_lyric_index:
+                    display_lines.append(f"▶ {self.all_lyrics_text[i]}")
+                else:
+                    display_lines.append(f"  {self.all_lyrics_text[i]}")
+
+        # 如果歌词太少，用空行填充
+        while len(display_lines) < 3:
+            display_lines.append("")
+
+        return "\n".join(display_lines)
+
+    def scroll_lyrics(self, direction):
+        """手动滚动歌词"""
+        if direction == 'up':
+            self.scroll_position = max(0, self.scroll_position - 1)
+        elif direction == 'down':
+            self.scroll_position = min(len(self.all_lyrics_text) - 1, self.scroll_position + 1)
